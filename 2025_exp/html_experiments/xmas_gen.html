@@ -30,7 +30,6 @@ body {
 }
 #container {
     position: relative;
-    transition: width 0.5s ease, height 0.5s ease;
     /* The container itself is now borderless and shadowless */
     overflow: hidden; /* This clips the internal rectangles to the container's shape */
     flex-shrink: 0; /* Prevent the container from shrinking inside the wrapper */
@@ -66,44 +65,108 @@ body {
         box-shadow: 0 0 20px 6px var(--glow-color);
     }
 }
+
+/* --- Control panel --- */
+body.panel-open { padding-right: 276px; box-sizing: border-box; }
+#panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 276px; box-sizing: border-box;
+    padding: 14px 16px 24px; overflow-y: auto; z-index: 10;
+    background: rgba(18, 22, 20, 0.94); color: #eee;
+    font: 12px/1.3 'Google Sans Flex', sans-serif;
+}
+body:not(.panel-open) #panel { display: none; }
+#panel-open { position: fixed; top: 10px; right: 10px; z-index: 11; }
+body.panel-open #panel-open { display: none; }
+#panel h3 { margin: 16px 0 8px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #D4AF37; }
+#panel button, #panel-open {
+    background: #2b332f; color: #eee; border: 1px solid #47524c; border-radius: 5px;
+    padding: 5px 9px; font: inherit; cursor: pointer;
+}
+#panel button.on { background: #D4AF37; border-color: #D4AF37; color: #111; }
+.row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 7px; }
+.row > label { width: 100%; color: #aaa; }
+.knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 4px; text-align: center; }
+.knob {
+    width: 42px; height: 42px; margin: 0 auto 4px; border-radius: 50%; position: relative;
+    background: radial-gradient(circle at 35% 30%, #59645e, #202622 70%);
+    border: 2px solid #6d7872; cursor: ns-resize; touch-action: none;
+}
+.knob::after { content: ''; position: absolute; left: 50%; top: 4px; width: 3px; height: 13px; margin-left: -1.5px; background: #FFD700; border-radius: 2px; }
+.knob:focus { outline: 2px solid #D4AF37; }
+.knob-value { color: #999; font-size: 11px; }
+.range { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-bottom: 7px; }
+.range span { grid-column: 1 / -1; color: #aaa; }
+.range input { width: 100%; accent-color: #D4AF37; }
 </style>
 </head>
-<body>
+<body class="panel-open">
 <!-- New wrapper div for the border and shadow -->
 <div id="card-wrapper">
     <div id="container"></div>
 </div>
+<button id="panel-open" title="Show controls (h)">⚙</button>
+<div id="panel"></div>
 
 <script src="../../js_funct/contrast_tester.js"></script>
 
 <script>
 // ============================================
-// CONFIGURATION - Adjust these settings
+// CONFIGURATION
 // ============================================
 const CONFIG = {
-    // Maximum subdivision depth (4-6 recommended for this style)
-    maxDepth: 5,
-
-    // Minimum contrast ratio for text (3.0-7.0 recommended)
-    minContrast: 5.0,
-
-    // Maximum attempts to find contrasting color before giving up
-    maxAttempts: 50,
-
-    // --- Tunable parameters for text fitting ---
+    maxAttempts: 50,   // Attempts to find a contrasting color before giving up
     fitText: {
         paddingFactor: 0.90,    // Fraction of the box the text may fill (0.90 = 10% padding).
         minSize: 4,             // Smallest font size tried, in px.
         maxSize: 300            // Largest font size tried, in px.
     }
 };
+
+// Variable font axes: [min, max] of the whole axis as this piece uses it.
+const AXES = {
+    wght: { label: 'Weight', min: 1, max: 1000 },
+    wdth: { label: 'Width', min: 25, max: 151 },
+    slnt: { label: 'Slant', min: -10, max: 0 },
+    opsz: { label: 'Optical size', min: 6, max: 144 },
+    ROND: { label: 'Roundness', min: 20, max: 100 },
+    GRAD: { label: 'Grade', min: 10, max: 100 }
+};
+
+function defaultState() {
+    return {
+        rhythm: 'random', theme: 'random', shape: 'random',
+        lettering: 'auto', custom: '#ffffff', shadow: 'mix',
+        depth: 5, anchors: 28, spacing: 0, corners: 6,
+        green: 50, metal: 10, contrast: 5, glow: 0, emoji: 5,
+        axes: Object.fromEntries(Object.entries(AXES).map(([k, a]) => [k, [a.min, a.max]]))
+    };
+}
+let state = defaultState();
+let seed = newSeed();
 // ============================================
 
 const container = document.getElementById('container');
 const cardWrapper = document.getElementById('card-wrapper');
+const panel = document.getElementById('panel');
 
-// --- NEW: Variable to hold the accent choice for the current generation ---
-let generationAccentType;
+let generationAccentType;   // 'golds' or 'silvers' for the current draw
+let cellIndex = 0;
+
+// --- SEEDED RANDOM ---
+// Each purpose (and each cell) has its own stream, so changing the colors
+// doesn't reshuffle the layout or the words.
+function newSeed() { return Math.floor(Math.random() * 2 ** 31); }
+function stream(name) {
+    let a = seed;
+    for (const ch of name) a = Math.imul(a ^ ch.charCodeAt(0), 2654435761);
+    return function () {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 
 // --- CHRISTMAS DATA ---
 const christmasPalette = {
@@ -195,87 +258,65 @@ const christmasEmojis = [
   '🌟', '✨', '🦌', '🕊️'
 ];
 
-const christmasWords = [...christmasWordsAndPhrases, ...christmasEmojis];
-function randomColor() {
-    // Determine which "white" palette to use based on the accent type.
-    const whitePalette = (generationAccentType === 'golds')
-        ? christmasPalette.goldsWhites
-        : christmasPalette.whites;
+// --- COLORS ---
+function whitePalette() {
+    return generationAccentType === 'golds' ? christmasPalette.goldsWhites : christmasPalette.whites;
+}
 
-    const combinedPalette = [
+function randomColor(rnd) {
+    return pick([
         ...christmasPalette.reds,
         ...christmasPalette.greens,
         ...christmasPalette[generationAccentType],
-        ...whitePalette
-    ];
-    return combinedPalette[Math.floor(Math.random() * combinedPalette.length)];
+        ...whitePalette()
+    ], rnd);
 }
 
-function randomBackgroundColor() {
-    const rand = Math.random();
-    let colorGroup;
-    const palette = christmasPalette;
-    const whitePalette = (generationAccentType === 'golds') ? palette.goldsWhites : palette.whites;
-
-    if (rand < 0.48) { // 48% chance for red
-        colorGroup = palette.reds;
-    } else if (rand < 0.96) { // 48% chance for green (total 96% for red/green)
-        colorGroup = palette.greens;
-    } else if (rand < 0.98) { // 2% chance for the current accent color (gold OR silver)
-        colorGroup = palette[generationAccentType];
-    } else if (rand < 1) { // 2% chance for the appropriate white
-        colorGroup = whitePalette;
-    } else {
-        // Fallback, should rarely be hit
-        colorGroup = whitePalette;
-    }
-    return colorGroup[Math.floor(Math.random() * colorGroup.length)];
+function randomBackgroundColor(rnd) {
+    const roll = rnd() * 100;
+    if (roll < 2) return pick(whitePalette(), rnd);
+    if (roll < 2 + state.metal) return pick(christmasPalette[generationAccentType], rnd);
+    return pick(rnd() * 100 < state.green ? christmasPalette.greens : christmasPalette.reds, rnd);
 }
 
-// Get a color with good contrast against the background
-function getContrastingColor(bgColor, minContrast = CONFIG.minContrast) {
-    // --- RESTORED: Contrast-checking logic ---
-    let attempts = 0;
+function getContrastingColor(bgColor, rnd, minContrast = state.contrast) {
     let fgColor;
-
-    // 1. First, try to find a contrasting color from the combined palette.
-    // This allows for tone-on-tone combinations like dark red on light red.
-    do {
-        fgColor = randomColor();
-        attempts++;
-        if (getContrastRatio(bgColor, fgColor) >= minContrast) {
-            return fgColor;
-        }
-    } while (attempts < CONFIG.maxAttempts);
-
-    // 2. As a fallback, if no suitable color is found, pick from the whites or accent palettes,
-    // which are more likely to contrast with a dark background.
-    const bgRgb = colorToRgb(bgColor);
-    const lum = getLuminance(bgRgb);
-    if (lum < 0.5) { // If background is dark
-        const whitePalette = (generationAccentType === 'golds') ? christmasPalette.goldsWhites : christmasPalette.whites;
-        const lightColors = [...whitePalette, ...christmasPalette[generationAccentType]];
-        return lightColors[Math.floor(Math.random() * lightColors.length)];
+    for (let attempt = 0; attempt < CONFIG.maxAttempts; attempt++) {
+        fgColor = randomColor(rnd);
+        if (getContrastRatio(bgColor, fgColor) >= minContrast) return fgColor;
     }
-    return fgColor; // Return the last attempted color if background is light.
+    if (getLuminance(colorToRgb(bgColor)) < 0.5) {
+        return pick([...whitePalette(), ...christmasPalette[generationAccentType]], rnd);
+    }
+    return fgColor;
 }
 
-// --- VARIABLE FONT FUNCTIONS ---
-function getRandomFontVariationSettings() {
-    // Using all available axes for Google Sans Flex
-    const GRAD = Math.random() * 90+10;
-    const ROND = Math.random() * 80+20;
-    const opsz = 6 + Math.random() * (138);
-    const slnt = -10 + Math.random() * 10;
-    const wdth = 25 + Math.random() * (126);
-    const wght = 1 + Math.random() * 999;
-
-    return `'GRAD' ${GRAD.toFixed(2)}, 'ROND' ${ROND.toFixed(2)}, 'opsz' ${opsz.toFixed(2)}, ` +
-           `'slnt' ${slnt.toFixed(2)}, 'wdth' ${wdth.toFixed(2)}, 'wght' ${wght.toFixed(2)}`;
+function letteringColor(bgColor, rnd) {
+    const fixed = {
+        white: () => '#FFFFFF',
+        cream: () => '#FFF1CF',
+        metal: () => pick(christmasPalette[generationAccentType], rnd),
+        custom: () => state.custom
+    }[state.lettering];
+    if (fixed) {
+        const color = fixed();
+        // Never let a chosen color vanish into its cell.
+        if (getContrastRatio(bgColor, color) >= 1.4) return color;
+    }
+    return getContrastingColor(bgColor, rnd);
 }
 
-// Measures the rendered text, so every random variation (width, weight, optical size...)
-// is accounted for. Works for horizontal and vertical text. The span must be in the DOM.
+// --- VARIABLE FONT ---
+function getRandomFontVariationSettings(rnd) {
+    return Object.keys(AXES).map(tag => {
+        const [lo, hi] = state.axes[tag];
+        return `'${tag}' ${(lo + rnd() * (hi - lo)).toFixed(2)}`;
+    }).join(', ');
+}
+
+// --- TEXT FITTING ---
+// Measures the rendered text, so every random variation is accounted for.
+// Works for horizontal and vertical text. The span must be in the DOM.
 function fitText(span, rectWidth, rectHeight) {
     const { paddingFactor, minSize, maxSize } = CONFIG.fitText;
     let low = minSize;
@@ -304,206 +345,310 @@ function fitText(span, rectWidth, rectHeight) {
 }
 
 function fitEmoji(span, rectWidth, rectHeight) {
-    const { paddingFactor } = CONFIG.fitText;
-    // For a single emoji, the font size is simply the smaller of the two dimensions.
     const size = Math.min(rectWidth, rectHeight);
-    span.style.fontSize = `${size * paddingFactor}px`;
-    // Emojis often have extra vertical space, this helps center them better.
+    span.style.fontSize = `${size * CONFIG.fitText.paddingFactor}px`;
     span.style.lineHeight = '1';
 }
 
-function subdivideRectangle(x, y, width, height, depth, maxDepth, parentElement, wordGetter) {
-    // Ensure minimum depth before allowing stops
-    const minDepth = maxDepth - 5;
-    const canStop = depth <= minDepth;
+// --- CELLS ---
+function drawCell(x, y, width, height, wordGetter) {
+    const rnd = stream('cell' + cellIndex++);
+    width = Math.max(width - state.spacing, 4);
+    height = Math.max(height - state.spacing, 4);
 
-    // Base case: stop subdividing and draw the rectangle
-    if (depth === 0 || (canStop && ((width < 60 && height < 60) || Math.random() < 0.15))) {
-        // Create rectangle div
-        const rect = document.createElement('div');
-        rect.className = 'rectangle';
-        rect.style.left = x + 'px';
-        rect.style.top = y + 'px';
-        rect.style.width = width + 'px';
-        rect.style.height = height + 'px';
+    const rect = document.createElement('div');
+    rect.className = 'rectangle';
+    rect.style.left = (x + state.spacing / 2) + 'px';
+    rect.style.top = (y + state.spacing / 2) + 'px';
+    rect.style.width = width + 'px';
+    rect.style.height = height + 'px';
+    rect.style.borderRadius = state.corners + 'px';
 
-        // Set background color
-        const bgColor = randomBackgroundColor(); // CORRECT: Use the percentage-based function
-        rect.style.backgroundColor = bgColor;
+    const bgColor = randomBackgroundColor(rnd);
+    rect.style.backgroundColor = bgColor;
 
-        const span = document.createElement('span');
-        span.className = 'word';
-        
-        // Get a word and contrasting color
-        const { word, isEmoji } = wordGetter();
-        span.innerHTML = word; // Use innerHTML to render <br> tags
-        const fillColor = getContrastingColor(bgColor);
-        const strokeColor = randomColor();
-        span.style.webkitTextFillColor = fillColor;
-        span.style.color = fillColor; // Fallback for non-webkit browsers
+    const span = document.createElement('span');
+    span.className = 'word';
+    const { word, isEmoji } = wordGetter();
+    span.innerHTML = word; // innerHTML so <br> renders
+    span.style.fontVariationSettings = getRandomFontVariationSettings(rnd);
 
-        //Make stroke more subtle: 50% chance of a 1px stroke
-        // if (Math.random() > 0.1) {
-        //     span.style.webkitTextStroke = `1px ${strokeColor}`;
-        // }
+    const fillColor = letteringColor(bgColor, rnd);
+    span.style.webkitTextFillColor = fillColor;
+    span.style.color = fillColor;
 
-        // Apply random variable font settings
-        span.style.fontVariationSettings = getRandomFontVariationSettings();
+    // Hard drop-shadow for an embossed/stamped look
+    const shadowRoll = rnd();
+    if (state.shadow === 'all' || (state.shadow === 'mix' && shadowRoll > 0.4)) {
+        const dark = getContrastingColor(bgColor, rnd, 2.5);
+        const light = getContrastingColor(bgColor, rnd, 6.0);
+        const sx = rnd() > 0.5 ? 1 : -1;
+        const sy = rnd() > 0.5 ? 1 : -1;
+        span.style.textShadow = `${sx}px ${sy}px 0 ${dark}, ${-sx / 2}px ${-sy / 2}px 0 ${light}`;
+    }
 
-        // Add a hard drop-shadow for an embossed/stamped look
-        if (Math.random() > 0.4) { // 60% chance of having a shadow
-            const shadowColor = getContrastingColor(bgColor, 2.5); // Find a contrasting shadow color
-            const shadowX = (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 2) + 0); // +/- 2px or 3px
-            const shadowY = (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 2) + 0); // +/- 2px or 3px
-            
-            // A light-on-dark embossed effect
-            const lightShadowColor = getContrastingColor(bgColor, 6.0); // High contrast for the light edge
-            
-            // Apply a multi-layer shadow for a more pronounced effect
-            span.style.textShadow = `${shadowX}px ${shadowY}px 0 ${shadowColor}, ${-shadowX/2}px ${-shadowY/2}px 0 ${lightShadowColor}`;
-        }
+    if (stream('glow' + cellIndex)() * 100 < state.glow) {
+        rect.classList.add('glowing');
+        rect.style.setProperty('--glow-color', christmasPalette[generationAccentType][0]);
+        rect.style.zIndex = 1;
+    }
 
-        // Orient text based on aspect ratio
-        const aspectRatio = width / height;
-        let isVertical = false;
+    const isVertical = !isEmoji && width / height < 0.6 && word.length < 20;
+    if (isVertical) {
+        span.style.writingMode = 'vertical-rl';
+        span.style.transform = 'rotate(180deg)';
+        span.style.lineHeight = '0.9';
+    } else {
+        span.style.padding = '2px';
+    }
 
-        if (!isEmoji && aspectRatio < 0.6 && word.length < 20) { // Tall box, not too long word, AND not an emoji
-            isVertical = true;
-            span.style.writingMode = 'vertical-rl';
-            span.style.transform = 'rotate(180deg)';
-            span.style.textAlign = 'center';
-            span.style.lineHeight = '0.9';
-        } else {
-            // Horizontal for wide boxes or if the word is an emoji
-            span.style.padding = '2px';
-        }
+    // Attach first: text can only be measured once it is in the DOM.
+    container.appendChild(rect);
+    rect.appendChild(span);
 
-        // Attach first: text can only be measured once it is in the DOM.
-        parentElement.appendChild(rect);
-        rect.appendChild(span);
+    if (isEmoji) fitEmoji(span, width, height);
+    else fitText(span, width, height);
+}
 
-        // Fit text or emoji to the box
-        if (isEmoji) {
-            fitEmoji(span, width, height);
-        } else {
-            fitText(span, width, height);
-        }
+function subdivideRectangle(x, y, width, height, depth, rhythm, rnd, wordGetter) {
+    // 'anchors': after two splits a branch may stop early, leaving a big cell.
+    const stopEarly = rhythm === 'anchors'
+        && state.depth - depth >= 2
+        && rnd() * 100 < state.anchors;
+
+    if (depth === 0 || stopEarly) {
+        drawCell(x, y, width, height, wordGetter);
         return;
     }
 
-    // Decide whether to split horizontally or vertically
     const aspectRatio = width / height;
-    let splitHorizontally;
+    const sideBySide = aspectRatio > 1.5 ? true : aspectRatio < 0.67 ? false : rnd() < 0.5;
+    const ratio = 0.3 + rnd() * 0.4;
 
-    if (aspectRatio > 1.5) {
-        splitHorizontally = true;
-    } else if (aspectRatio < 0.67) {
-        splitHorizontally = false;
+    if (sideBySide) {
+        const splitX = width * ratio;
+        subdivideRectangle(x, y, splitX, height, depth - 1, rhythm, rnd, wordGetter);
+        subdivideRectangle(x + splitX, y, width - splitX, height, depth - 1, rhythm, rnd, wordGetter);
     } else {
-        splitHorizontally = Math.random() < 0.5;
-    }
-
-    if (splitHorizontally) {
-        // Split vertically (into left and right parts)
-        const splitRatio = 0.3 + Math.random() * 0.4;
-        const splitX = width * splitRatio;
-
-        subdivideRectangle(x, y, splitX, height, depth - 1, maxDepth, parentElement, wordGetter);
-        subdivideRectangle(x + splitX, y, width - splitX, height, depth - 1, maxDepth, parentElement, wordGetter);
-    } else {
-        // Split horizontally (into top and bottom parts)
-        const splitRatio = 0.3 + Math.random() * 0.4;
-        const splitY = height * splitRatio;
-
-        subdivideRectangle(x, y, width, splitY, depth - 1, maxDepth, parentElement, wordGetter);
-        subdivideRectangle(x, y + splitY, width, height - splitY, depth - 1, maxDepth, parentElement, wordGetter);
+        const splitY = height * ratio;
+        subdivideRectangle(x, y, width, splitY, depth - 1, rhythm, rnd, wordGetter);
+        subdivideRectangle(x, y + splitY, width, height - splitY, depth - 1, rhythm, rnd, wordGetter);
     }
 }
 
 function generate() {
-    // Clear container
     container.innerHTML = '';
+    cellIndex = 0;
 
-    // --- NEW: Choose accent for this generation (gold or silver) ---
-    generationAccentType = Math.random() < 0.5 ? 'golds' : 'silvers';
+    // Draw every random choice up front so fixing one doesn't shift the others.
+    const look = stream('look');
+    const themeRoll = look(), shapeRoll = look(), rhythmRoll = look();
+    generationAccentType = state.theme !== 'random' ? state.theme : themeRoll < 0.5 ? 'golds' : 'silvers';
+    const shape = state.shape !== 'random' ? state.shape : shapeRoll > 0.55 ? 'portrait' : 'landscape';
+    const rhythm = state.rhythm !== 'random' ? state.rhythm : rhythmRoll < 0.5 ? 'even' : 'anchors';
 
-    // Set a random background for the entire page
-    const pageBgColor = randomBackgroundColor();
-    //const pageBgColor ='#AAA'
+    const pageBgColor = randomBackgroundColor(look);
     document.body.style.backgroundColor = pageBgColor;
-    
-    // Randomly set container to portrait or landscape, filling more of the viewport
-    if (Math.random() > 0.55) {
-        // Portrait
-        container.style.width = '60vw';
-        container.style.height = '85vh';
-    } else {
-        // Landscape
-        container.style.width = '85vw';
-        container.style.height = '70vh';
-    }
 
-    // --- ADD RANDOM BORDER AND SHADOW TO THE WRAPPER ---
-    let borderColor;
-    do {
-        borderColor = randomBackgroundColor();
-    } while (borderColor === pageBgColor); // Ensure border is not the same as the page background
+    const roomWidth = window.innerWidth - (document.body.classList.contains('panel-open') ? panel.offsetWidth : 0);
+    container.style.width = roomWidth * (shape === 'portrait' ? 0.6 : 0.85) + 'px';
+    container.style.height = shape === 'portrait' ? '85vh' : '70vh';
 
-    // Random width from 5px to 40px
-    const borderWidth = Math.floor(Math.random() * 1) + 2;
-    // Random radius from 15px (squarish) to 50px (very rounded)
-    const borderRadius = Math.floor(Math.random() * 3) + 1;
-
-    // --- NEW: Add a small gap between the card and the border ---
-    const gap = Math.floor(Math.random() * 15) + 7; // 2px to 6px gap
-    cardWrapper.style.padding = `${gap}px`;
-
-    cardWrapper.style.border = `${borderWidth}px solid ${borderColor}`;
-    cardWrapper.style.borderRadius = `${borderRadius}px`;
-    // The container inside needs to match the wrapper's rounding to clip correctly
-    container.style.borderRadius = `calc(${borderRadius}px - ${borderWidth}px)`;
-
-    // --- REMOVED DROP SHADOW ---
-    cardWrapper.style.boxShadow = 'none';
-
-    // Create a mutable copy of the words for this generation
-    let availableWords = [...christmasWordsAndPhrases];
-    let availableEmojis = [...christmasEmojis];
-
-    // Function to get a unique random word for this generation
-    function getUniqueRandomWord() {
-        // 95% chance for a word, 5% for an emoji
-        if (Math.random() > 0.05 && availableWords.length > 0) {
-            const randomIndex = Math.floor(Math.random() * availableWords.length);
-            return { word: availableWords.splice(randomIndex, 1)[0], isEmoji: false };
-        } else if (availableEmojis.length > 0) {
-            const randomIndex = Math.floor(Math.random() * availableEmojis.length);
-            return { word: availableEmojis.splice(randomIndex, 1)[0], isEmoji: true };
-        } else {
-            // Fallback to words if we run out of emojis
-            if (availableWords.length === 0) availableWords = [...christmasWordsAndPhrases]; // Reshuffle if empty
-            const randomIndex = Math.floor(Math.random() * availableWords.length);
-            return { word: availableWords.splice(randomIndex, 1)[0], isEmoji: false };
+    // Frame: a chosen theme frames the card in its metal.
+    let borderColor = pick(christmasPalette[generationAccentType], look);
+    if (state.theme === 'random') {
+        for (let i = 0; i < 20; i++) {
+            borderColor = randomBackgroundColor(look);
+            if (borderColor !== pageBgColor) break;
         }
     }
+    const borderRadius = Math.floor(look() * 3) + 1 + state.corners;
+    cardWrapper.style.padding = `${Math.floor(look() * 15) + 7}px`;
+    cardWrapper.style.border = `${state.theme === 'random' ? 2 : 5}px solid ${borderColor}`;
+    cardWrapper.style.borderRadius = `${borderRadius}px`;
+    cardWrapper.style.boxShadow = 'none';
+    container.style.borderRadius = `${state.corners}px`;
 
-    // Get the dimensions of the container to generate the tiling within it
-    const containerRect = container.getBoundingClientRect();
+    const words = stream('words');
+    let availableWords = [...christmasWordsAndPhrases];
+    let availableEmojis = [...christmasEmojis];
+    function getUniqueRandomWord() {
+        const isEmoji = words() * 100 < state.emoji;
+        if (isEmoji && !availableEmojis.length) availableEmojis = [...christmasEmojis];
+        if (!isEmoji && !availableWords.length) availableWords = [...christmasWordsAndPhrases];
+        const list = isEmoji ? availableEmojis : availableWords;
+        return { word: list.splice(Math.floor(words() * list.length), 1)[0], isEmoji };
+    }
 
-    // Generate the tiling
-    subdivideRectangle(0, 0, containerRect.width, containerRect.height, CONFIG.maxDepth, CONFIG.maxDepth, container, getUniqueRandomWord);
+    const { width, height } = container.getBoundingClientRect();
+    subdivideRectangle(0, 0, width, height, state.depth, rhythm, stream('layout'), getUniqueRandomWord);
 }
 
-// Initial generation, once the font has loaded (measuring a fallback font would give wrong sizes)
-document.fonts.load('16px "Google Sans Flex"').finally(generate);
+// Redraw at most once per frame while a control is being dragged.
+let pending = false;
+function redraw() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; generate(); });
+}
 
-// Regenerate on click
-container.addEventListener('click', generate);
+// --- CONTROL PANEL ---
+function el(tag, props = {}, parent) {
+    const node = Object.assign(document.createElement(tag), props);
+    if (parent) parent.appendChild(node);
+    return node;
+}
 
-// Handle window resize
-window.addEventListener('resize', () => {
-    generate();
+function toggle(label, key, options) {
+    const row = el('div', { className: 'row' }, panel);
+    el('label', { textContent: label }, row);
+    for (const [value, text] of options) {
+        el('button', {
+            textContent: text,
+            className: state[key] === value ? 'on' : '',
+            onclick: () => { state[key] = value; buildPanel(); redraw(); }
+        }, row);
+    }
+    return row;
+}
+
+function knob(parent, label, key, min, max, suffix = '') {
+    const box = el('div', {}, parent);
+    const dial = el('div', { className: 'knob', tabIndex: 0, title: 'Drag up/down, scroll, or use arrow keys' }, box);
+    el('div', { textContent: label }, box);
+    const readout = el('div', { className: 'knob-value' }, box);
+    dial.setAttribute('role', 'slider');
+    dial.setAttribute('aria-label', label);
+
+    function show() {
+        dial.style.transform = `rotate(${-135 + 270 * (state[key] - min) / (max - min)}deg)`;
+        dial.setAttribute('aria-valuenow', state[key]);
+        readout.textContent = state[key] + suffix;
+    }
+    function set(value) {
+        value = Math.round(Math.min(max, Math.max(min, value)));
+        if (value === state[key]) return;
+        state[key] = value;
+        show();
+        redraw();
+    }
+    let startY, startValue;
+    dial.onpointerdown = e => { startY = e.clientY; startValue = state[key]; dial.setPointerCapture(e.pointerId); };
+    dial.onpointermove = e => {
+        if (dial.hasPointerCapture(e.pointerId)) set(startValue + (startY - e.clientY) / 150 * (max - min));
+    };
+    dial.onwheel = e => { e.preventDefault(); set(state[key] - Math.sign(e.deltaY)); };
+    dial.onkeydown = e => {
+        const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (step) { e.preventDefault(); set(state[key] + step); }
+    };
+    show();
+}
+
+function axisRange(tag) {
+    const axis = AXES[tag];
+    const box = el('div', { className: 'range' }, panel);
+    const title = el('span', {}, box);
+    const show = () => title.textContent = `${axis.label}: ${state.axes[tag][0]} to ${state.axes[tag][1]}`;
+    const inputs = [0, 1].map(end => el('input', {
+        type: 'range', min: axis.min, max: axis.max, value: state.axes[tag][end],
+        title: end ? 'Most' : 'Least'
+    }, box));
+    inputs.forEach((input, end) => input.oninput = () => {
+        state.axes[tag][end] = Number(input.value);
+        // The two ends may not cross: push the other one along.
+        const other = 1 - end;
+        if (state.axes[tag][0] > state.axes[tag][1]) {
+            state.axes[tag][other] = state.axes[tag][end];
+            inputs[other].value = input.value;
+        }
+        show();
+        redraw();
+    });
+    show();
+}
+
+function surprise() {
+    const between = (lo, hi) => Math.round(lo + Math.random() * (hi - lo));
+    const any = list => list[between(0, list.length - 1)];
+    Object.assign(state, {
+        rhythm: any(['even', 'anchors']), theme: any(['golds', 'silvers']), shape: 'random',
+        lettering: any(['auto', 'auto', 'white', 'cream', 'metal']), shadow: any(['mix', 'off', 'all']),
+        depth: between(3, 6), anchors: between(15, 45), spacing: between(0, 8), corners: between(0, 24),
+        green: between(0, 100), metal: between(0, 40), glow: any([0, 0, 10, 20]), emoji: between(0, 20)
+    });
+    for (const [tag, a] of Object.entries(AXES)) {
+        const ends = [between(a.min, a.max), between(a.min, a.max)].sort((x, y) => x - y);
+        state.axes[tag] = ends;
+    }
+    seed = newSeed();
+    buildPanel();
+    redraw();
+}
+
+function reshuffle() { seed = newSeed(); redraw(); }
+function reset() { state = defaultState(); seed = newSeed(); buildPanel(); redraw(); }
+function setPanel(open) { document.body.classList.toggle('panel-open', open); redraw(); }
+
+function buildPanel() {
+    const scroll = panel.scrollTop;
+    panel.innerHTML = '';
+
+    const actions = el('div', { className: 'row' }, panel);
+    el('button', { textContent: 'New (space)', onclick: reshuffle }, actions);
+    el('button', { textContent: 'Surprise me', onclick: surprise }, actions);
+    el('button', { textContent: 'Random (0)', onclick: reset }, actions);
+    el('button', { textContent: 'Hide (h)', onclick: () => setPanel(false) }, actions);
+
+    el('h3', { textContent: 'Theme' }, panel);
+    toggle('Metal', 'theme', [['random', 'Random'], ['golds', 'Gold'], ['silvers', 'Silver']]);
+    const lettering = toggle('Lettering', 'lettering',
+        [['auto', 'Auto'], ['white', 'White'], ['cream', 'Cream'], ['metal', 'Metal'], ['custom', 'Custom']]);
+    el('input', {
+        type: 'color', value: state.custom, title: 'Custom lettering color',
+        oninput: e => { state.custom = e.target.value; state.lettering = 'custom'; redraw(); },
+        onchange: () => buildPanel()
+    }, lettering);
+    toggle('Shadow', 'shadow', [['mix', 'Mix'], ['off', 'Off'], ['all', 'All']]);
+
+    el('h3', { textContent: 'Layout' }, panel);
+    toggle('Rhythm', 'rhythm', [['random', 'Random'], ['even', 'Even'], ['anchors', 'Anchors']]);
+    toggle('Card', 'shape', [['random', 'Random'], ['landscape', 'Wide'], ['portrait', 'Tall']]);
+
+    const knobs = el('div', { className: 'knobs' }, panel);
+    knob(knobs, 'Depth', 'depth', 2, 7);
+    knob(knobs, 'Anchors', 'anchors', 5, 60, '%');
+    knob(knobs, 'Spacing', 'spacing', 0, 20, 'px');
+    knob(knobs, 'Corners', 'corners', 0, 40, 'px');
+    knob(knobs, 'Green', 'green', 0, 100, '%');
+    knob(knobs, 'Metal', 'metal', 0, 60, '%');
+    knob(knobs, 'Contrast', 'contrast', 1, 10);
+    knob(knobs, 'Glow', 'glow', 0, 60, '%');
+    knob(knobs, 'Emoji', 'emoji', 0, 100, '%');
+
+    el('h3', { textContent: 'Type: least / most' }, panel);
+    Object.keys(AXES).forEach(axisRange);
+    panel.scrollTop = scroll;
+}
+
+document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === ' ' && e.target.matches('button, input')) return; // let the control handle it
+    const key = e.key.toLowerCase();
+    if (key === ' ') { e.preventDefault(); reshuffle(); }
+    else if (key === '0') reset();
+    else if (key === 'h') setPanel(!document.body.classList.contains('panel-open'));
+    else if (key === 'g' || key === 's') { state.theme = key === 'g' ? 'golds' : 'silvers'; buildPanel(); redraw(); }
+    else if (key === 'r') { state.rhythm = state.rhythm === 'even' ? 'anchors' : 'even'; buildPanel(); redraw(); }
 });
+
+document.getElementById('panel-open').onclick = () => setPanel(true);
+container.addEventListener('click', reshuffle);
+window.addEventListener('resize', redraw);   // same seed, so the piece just reflows
+
+buildPanel();
+// First draw waits for the font (measuring a fallback font would give wrong sizes)
+document.fonts.load('16px "Google Sans Flex"').finally(generate);
 
 </script>
 
