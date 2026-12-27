@@ -458,8 +458,9 @@
     function makePalettePair(palette) {
         var left = palette.lineColors[0] || palette.fillColors[0] || palette.accent || '#2166ac';
         var right = palette.lineColors[1] || palette.fillColors[1] || palette.accent || '#b2182b';
-        var midRgb = cssColorToRgb(palette.panelBg || palette.bg || '#f7f7f7');
-        return [left, rgbArrayToCss(midRgb), right];
+        var mid = palette.panelBg || palette.bg || '#f7f7f7';
+        // Palettes may use oklch(), which d3 cannot parse, so hand it plain rgb() strings.
+        return [left, mid, right].map(function(color) { return rgbArrayToCss(cssColorToRgb(color)); });
     }
 
     function renderFlavor5() {
@@ -514,14 +515,22 @@
         var palette = INSERT37.paletteState.palette; clearCanvas('#000000');
         var W=window.innerWidth,H=window.innerHeight,cx=W/2,cy=H/2,size=Math.min(W,H)*0.38,pow=4.5+Math.random()*2,ns=0.0035,z=noiseSeed*0.1;
         var imgData=INSERT37.ctx.createImageData(W,H), px=imgData.data;
+        // Every draw rolls its own colors: two for the marbling (shadows to highlights),
+        // one for the tiles, and a frame that can be anything from dusky to vivid.
+        var between=function(lo,hi){ return lo+Math.random()*(hi-lo); };
+        var hueLow=Math.random(), hueHigh=(hueLow+between(0.08,0.5))%1;
+        var low=hslToRgb(hueLow, between(0.5,0.95), between(0.35,0.55)), high=hslToRgb(hueHigh, between(0.45,0.95), between(0.55,0.75));
+        var tile=hslToRgb(Math.random()<0.5 ? hueLow : hueHigh, between(0.35,0.9), between(0.45,0.65)).map(function(v){ return Math.round(v*255); }).join(',');
+        var rimBase=Math.random()*360, rimSpread=between(0,60), rimSat=between(0.25,0.95), rimLight=between(0.3,0.68);
+        var marble=function(base,ch){ return (low[ch]+(high[ch]-low[ch])*base)*255*Math.pow(base,1.15)*1.6; };
         for (var py=0; py<H; py++) {
             for (var px2=0; px2<W; px2++) {
                 var sdf=squircleSDF(px2,py,cx,cy,size,pow), idx=(py*W+px2)*4;
                 if (sdf < -0.08) { px[idx]=0; px[idx+1]=0; px[idx+2]=0; px[idx+3]=255; continue; }
                 var nx=px2*ns, ny=py*ns, qx=fbm(nx,ny,z,5,2.1,0.5), qy=fbm(nx+5.2,ny+1.3,z,5,2.1,0.5), rx=fbm(nx+qx*3,ny+qy*3,z,5,2.1,0.5), ry=fbm(nx+qx*3+1.7,ny+qy*3+9.2,z,5,2.1,0.5), f=fbm(nx+rx*3,ny+ry*3,z,5,2.1,0.5), base=(f+1)*0.5;
                 var r,g,b;
-                if (sdf > 0.02) { var dark=Math.pow(base,2.2)*0.85; r=Math.floor(dark*210*(0.85+base*0.3)); g=Math.floor(dark*170*(0.75+base*0.25)); b=Math.floor(dark*130*(0.65+base*0.2)); }
-                else { var t=(sdf+0.08)/0.10, rimT=1.0-t, dark2=Math.pow(base,2.2)*0.85, ir=dark2*210*(0.85+base*0.3), ig=dark2*170*(0.75+base*0.25), ib=dark2*130*(0.65+base*0.2), angle=Math.atan2(py-cy,px2-cx), hue=(rimHue+angle*60/Math.PI+base*40)%360, rim=hslToRgb(hue/360,0.8,0.55), rimR=rim[0]*255,rimG=rim[1]*255,rimB=rim[2]*255; r=Math.floor(ir*(1-rimT*0.9)+rimR*rimT*0.9); g=Math.floor(ig*(1-rimT*0.9)+rimG*rimT*0.9); b=Math.floor(ib*(1-rimT*0.9)+rimB*rimT*0.9); var fade2=Math.max(0,(sdf+0.08)/0.08); r=Math.floor(r*fade2); g=Math.floor(g*fade2); b=Math.floor(b*fade2); }
+                if (sdf > 0.02) { r=Math.floor(marble(base,0)); g=Math.floor(marble(base,1)); b=Math.floor(marble(base,2)); }
+                else { var t=(sdf+0.08)/0.10, rimT=1.0-t, ir=marble(base,0), ig=marble(base,1), ib=marble(base,2), angle=Math.atan2(py-cy,px2-cx), hue=(rimBase+rimSpread*(angle/Math.PI+base)+360)%360, rim=hslToRgb(hue/360,rimSat,rimLight), rimR=rim[0]*255,rimG=rim[1]*255,rimB=rim[2]*255; r=Math.floor(ir*(1-rimT*0.9)+rimR*rimT*0.9); g=Math.floor(ig*(1-rimT*0.9)+rimG*rimT*0.9); b=Math.floor(ib*(1-rimT*0.9)+rimB*rimT*0.9); var fade2=Math.max(0,(sdf+0.08)/0.08); r=Math.floor(r*fade2); g=Math.floor(g*fade2); b=Math.floor(b*fade2); }
                 px[idx]=Math.max(0,Math.min(255,r)); px[idx+1]=Math.max(0,Math.min(255,g)); px[idx+2]=Math.max(0,Math.min(255,b)); px[idx+3]=255;
             }
         }
@@ -530,9 +539,9 @@
         INSERT37.ctx.save();
         if (circleOverlay) {
             var rr = cell*0.42, cols2=Math.ceil(W/cell)+1, rows2=Math.ceil(H/cell)+1;
-            for (var row=0; row<rows2; row++) for (var col=0; col<cols2; col++) { var gx=col*cell+cell*0.5, gy=row*cell+cell*0.5, alpha=0.07+Math.random()*0.18; INSERT37.ctx.fillStyle='rgba(255,176,0,'+alpha+')'; var type=Math.floor(Math.random()*4); INSERT37.ctx.beginPath(); if(type===0){ INSERT37.ctx.arc(gx,gy,rr,0,Math.PI*2); } else if(type===1){ INSERT37.ctx.arc(gx,gy,rr,Math.PI,0); INSERT37.ctx.closePath(); } else if(type===2){ INSERT37.ctx.arc(gx,gy,rr,0,Math.PI); INSERT37.ctx.closePath(); } else { var startA=Math.random()<0.5?Math.PI*0.5:Math.PI*1.5; INSERT37.ctx.arc(gx,gy,rr,startA,startA+Math.PI); INSERT37.ctx.closePath(); } INSERT37.ctx.fill(); }
+            for (var row=0; row<rows2; row++) for (var col=0; col<cols2; col++) { var gx=col*cell+cell*0.5, gy=row*cell+cell*0.5, alpha=0.12+Math.random()*0.3; INSERT37.ctx.fillStyle='rgba('+tile+','+alpha+')'; var type=Math.floor(Math.random()*4); INSERT37.ctx.beginPath(); if(type===0){ INSERT37.ctx.arc(gx,gy,rr,0,Math.PI*2); } else if(type===1){ INSERT37.ctx.arc(gx,gy,rr,Math.PI,0); INSERT37.ctx.closePath(); } else if(type===2){ INSERT37.ctx.arc(gx,gy,rr,0,Math.PI); INSERT37.ctx.closePath(); } else { var startA=Math.random()<0.5?Math.PI*0.5:Math.PI*1.5; INSERT37.ctx.arc(gx,gy,rr,startA,startA+Math.PI); INSERT37.ctx.closePath(); } INSERT37.ctx.fill(); }
         } else {
-            INSERT37.ctx.font = cell + 'px monospace'; INSERT37.ctx.textBaseline='top'; var cols=Math.ceil(W/cell)+1, rows=Math.ceil(H/cell)+1; for (var r=0; r<rows; r++) for (var c=0; c<cols; c++) { var xg=c*cell, yg=r*cell; INSERT37.ctx.fillStyle='rgba(255,176,0,' + (0.07+Math.random()*0.18) + ')'; INSERT37.ctx.fillText('█', xg, yg); }
+            INSERT37.ctx.font = cell + 'px monospace'; INSERT37.ctx.textBaseline='top'; var cols=Math.ceil(W/cell)+1, rows=Math.ceil(H/cell)+1; for (var r=0; r<rows; r++) for (var c=0; c<cols; c++) { var xg=c*cell, yg=r*cell; INSERT37.ctx.fillStyle='rgba('+tile+',' + (0.12+Math.random()*0.3) + ')'; INSERT37.ctx.fillText('█', xg, yg); }
         }
         INSERT37.ctx.restore();
         document.body.style.backgroundColor = '#000000';
