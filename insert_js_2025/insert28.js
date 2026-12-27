@@ -86,12 +86,14 @@ const FLAVORS = [
         description: 'Scattered with extended color palette mixing',
         layoutType: 'scattered-colormix',
         containerCount: 1000,
-        fontChangeRate: 400,
+        fontChangeRate: 200,
+        glyphChangeRate: 3000,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
         opacity: 0.5,
         enableColorMix: true,
+        bgChangeRate: 30000,
         symbols: SYMBOL_ARRAY
     },
     {
@@ -99,11 +101,13 @@ const FLAVORS = [
         description: 'Scattered divs with splatter symbols',
         layoutType: 'scattered-splat',
         containerCount: 1000,
-        fontChangeRate: 400,
+        fontChangeRate: 200,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
         opacity: 0.5,
+        fontFamily: "'BabelStone Pseudographica', 'Symbols2'",
+        bgChangeRate: 30000,
         symbols: SPLATTER_SYMBOLS
     },
     {
@@ -178,22 +182,27 @@ function createScatteredLayout(flavor) {
         }
         
         body {
-            font-family: 'Symbols2';
+            font-family: ${flavor.fontFamily || "'Symbols2'"};
             margin: 0;
             padding: 0;
             overflow: hidden;
         }
         
         #insert28-wrapper {
+            position: fixed;
+            inset: 0;
             width: 100%;
             height: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: start;
         }
-        
+
         .insert28-container {
             position: relative;
-            float: left;
-            font-size: ${flavor.fontSize};
-            width: ${flavor.containerWidth};
+            font-size: var(--i28-tile);
+            width: var(--i28-tile);
             text-align: center;
             line-height: 1;
             opacity: ${flavor.opacity};
@@ -204,16 +213,21 @@ function createScatteredLayout(flavor) {
             float: none;
             opacity: 0.65;
             line-height: 1;
-            font-size: ${flavor.fontSize};
-            width: ${flavor.containerWidth};
+            font-size: var(--i28-tile);
+            width: var(--i28-tile);
             background-color: transparent;
         }
     `;
     styleTag.textContent = styles;
     document.head.appendChild(styleTag);
     
-    // Set body background
-    document.body.style.backgroundColor = randomColor();
+    // Set wrapper background with slow morph transition
+    const initBg = randomColor();
+    if (flavor.bgChangeRate) {
+        wrapper.style.transition = 'background-color ' + Math.round(flavor.bgChangeRate * 0.4) + 'ms ease-in-out';
+    }
+    wrapper.style.backgroundColor = initBg;
+    document.body.style.backgroundColor = initBg;
     document.body.appendChild(wrapper);
     
     // Create containers
@@ -267,13 +281,12 @@ function createTwoBlockLayout(flavor) {
             font-family: 'Symbols2';
             margin: 0;
             overflow: hidden;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
             background-color: #000;
         }
-        
+
         #insert28-wrapper {
+            position: fixed;
+            inset: 0;
             display: flex;
             width: 100%;
             height: 100%;
@@ -301,9 +314,13 @@ function createTwoBlockLayout(flavor) {
         }
         
         .insert28-layer > span {
-            font-size: ${flavor.symbolSize};
+            font-size: 100px;
             line-height: 1;
             position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0 0;
+            transform: var(--i28-fill);
         }
     `;
     styleTag.textContent = styles;
@@ -342,31 +359,77 @@ function createDynamicOverlayLayout(flavor) {
     createTwoBlockLayout(flavor);
 }
 
+// ===== FILL THE SCREEN =====
+// Scattered: pick the tile size nearest the flavor's that divides the width exactly.
+// Two-block: measure where a full-cell glyph really draws, then stretch that box over a half screen.
+function fitToScreen() {
+    const flavor = FLAVORS[currentFlavorIndex];
+    if (!wrapper) return;
+
+    if (flavor.containerWidth) {
+        const columns = Math.max(1, Math.round(wrapper.clientWidth / parseInt(flavor.containerWidth, 10)));
+        wrapper.style.setProperty('--i28-tile', (wrapper.clientWidth / columns) + 'px');
+        return;
+    }
+
+    const block = wrapper.querySelector('.insert28-block');
+    const span = block.querySelector('span');
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = "100px 'Symbols2'";
+    const ink = ctx.measureText(String.fromCodePoint(0x1FB90));   // fills the whole glyph cell
+
+    // A zero-height inline-block sits on the baseline, which shows where it falls in the span.
+    const probe = document.createElement('i');
+    probe.style.display = 'inline-block';
+    span.appendChild(probe);
+    const baseline = probe.offsetTop;
+    probe.remove();
+
+    const inkWidth = ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight;
+    const inkHeight = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
+    wrapper.style.setProperty('--i28-fill',
+        `scale(${block.clientWidth / inkWidth}, ${block.clientHeight / inkHeight}) ` +
+        `translate(${ink.actualBoundingBoxLeft}px, ${ink.actualBoundingBoxAscent - baseline}px)`);
+}
+
+window.addEventListener('resize', fitToScreen);
+
 // ===== ANIMATION FUNCTIONS =====
 
 function animateScatteredLayout(flavor) {
-    const interval = setInterval(() => {
-        const randomContainer = containers[Math.floor(Math.random() * containers.length)];
-        const randomChild = Math.floor(Math.random() * flavor.childDivCount) + 1;
-        const targetChild = document.getElementById(`${randomContainer.id}-child-${randomChild}`);
-        
-        if (targetChild) {
-            targetChild.style.color = randomColor();
-            // Clear and recreate text node instead of using innerHTML
-            while (targetChild.firstChild) {
-                targetChild.removeChild(targetChild.firstChild);
-            }
-            const newSymbol = createSymbolTextNode(randomSymbol(flavor.symbols));
-            targetChild.appendChild(newSymbol);
+    // Color morphing — fast, with CSS transition
+    const colorInterval = setInterval(() => {
+        const rc = containers[Math.floor(Math.random() * containers.length)];
+        const ri = Math.floor(Math.random() * flavor.childDivCount) + 1;
+        const tc = document.getElementById(`${rc.id}-child-${ri}`);
+        if (tc) {
+            tc.style.transition = 'color 1.5s ease';
+            tc.style.color = randomColor();
         }
     }, Math.random() * flavor.fontChangeRate);
-    
-    animationIntervals.push(interval);
-    
+    animationIntervals.push(colorInterval);
+
+    // Glyph swapping — separate, slower rate (if glyphChangeRate set)
+    if (flavor.glyphChangeRate) {
+        const glyphInterval = setInterval(() => {
+            const rc = containers[Math.floor(Math.random() * containers.length)];
+            const ri = Math.floor(Math.random() * flavor.childDivCount) + 1;
+            const tc = document.getElementById(`${rc.id}-child-${ri}`);
+            if (tc) {
+                while (tc.firstChild) tc.removeChild(tc.firstChild);
+                tc.appendChild(createSymbolTextNode(randomSymbol(flavor.symbols)));
+            }
+        }, flavor.glyphChangeRate);
+        animationIntervals.push(glyphInterval);
+    }
+
     // Background color change
+    const bgRate = flavor.bgChangeRate || (flavor.fontChangeRate * 2);
     const bgInterval = setInterval(() => {
-        document.body.style.backgroundColor = randomColor();
-    }, flavor.fontChangeRate * 2);
+        const c = randomColor();
+        document.body.style.backgroundColor = c;
+        if (wrapper) wrapper.style.backgroundColor = c;
+    }, bgRate);
     animationIntervals.push(bgInterval);
 }
 
@@ -439,6 +502,9 @@ function startVisualization(flavorIndex) {
             animateTwoBlockLayout(flavor);
             break;
     }
+
+    // Measure only once the symbol font is in, or the sizes come out wrong.
+    document.fonts.load("100px 'Symbols2'", String.fromCodePoint(0x1FB90)).finally(fitToScreen);
 }
 
 function getFlavorFromURL() {
@@ -461,8 +527,10 @@ document.addEventListener('keydown', (e) => {
         if (index < FLAVORS.length) {
             console.log(`Keyboard: switching to flavor ${index}`);
             startVisualization(index);
-            // Update URL without page reload
-            window.history.replaceState({}, '', `?flavor=${index}`);
+            // Update URL without page reload — preserve existing params
+            const params = new URLSearchParams(window.location.search);
+            params.set('flavor', index);
+            window.history.replaceState({}, '', '?' + params.toString());
         }
     }
 });
