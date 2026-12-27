@@ -40,6 +40,28 @@ const SYMBOL_ARRAY = [
 // Splatter symbols (special set for splat variant)
 const SPLATTER_SYMBOLS = ['1CDFD', '1CDFE', '1CDFF'];
 
+// ===== TEMPO =====
+// Every showing rolls its own pace. The ranges keep it drifting, never jumping.
+// Times are in ms; widen or shift a range to change how wild or slow it can get.
+let TEMPO = {};
+
+function rollTempo() {
+    const between = (low, high) => Math.round(low + Math.random() * (high - low));
+    const bgEvery = between(10000, 45000);
+    const shapeTick = between(2000, 9000);
+    TEMPO = {
+        bgEvery,                                   // New background color this often...
+        bgFade: between(bgEvery * 0.5, bgEvery),   // ...fading for this long
+        tileTick: between(300, 1500),              // Tiled flavors: recolor a few tiles this often
+        tilesPerTick: between(2, 8),
+        tileFade: between(2500, 9000),
+        shapeTick,                                 // Big-shape flavors: change ONE shape this often
+        shapeFade: between(1000, Math.min(shapeTick, 6000)),
+        swapsPerTick: between(1, 3)                // Color Mix only: glyphs swapped per tile tick
+    };
+    console.log('insert28 tempo:', JSON.stringify(TEMPO));
+}
+
 // ===== MULTI-FLAVOR PATTERN =====
 const FLAVORS = [
     {
@@ -47,7 +69,6 @@ const FLAVORS = [
         description: 'Classic scattered divs layout (1000 containers)',
         layoutType: 'scattered',
         containerCount: 1000,
-        fontChangeRate: 400,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
@@ -58,7 +79,6 @@ const FLAVORS = [
         name: 'Two-Block Slow',
         description: 'Two-block overlay with 10s change rate',
         layoutType: 'two-block',
-        fontChangeRate: 10000,
         symbolSize: '40vw',
         opacity: 1.0,
         symbols: SYMBOL_ARRAY
@@ -67,7 +87,6 @@ const FLAVORS = [
         name: 'Dynamic Overlays',
         description: 'Dynamic overlays with 6200ms change rate',
         layoutType: 'dynamic-overlay',
-        fontChangeRate: 6200,
         symbolSize: '40vw',
         layerCount: 3,
         symbols: SYMBOL_ARRAY
@@ -76,7 +95,6 @@ const FLAVORS = [
         name: 'Slow Overlays',
         description: 'Slow overlay mode with 6000ms change rate',
         layoutType: 'dynamic-overlay',
-        fontChangeRate: 6000,
         symbolSize: '40vw',
         layerCount: 3,
         symbols: SYMBOL_ARRAY
@@ -86,14 +104,12 @@ const FLAVORS = [
         description: 'Scattered with extended color palette mixing',
         layoutType: 'scattered-colormix',
         containerCount: 1000,
-        fontChangeRate: 200,
-        glyphChangeRate: 3000,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
         opacity: 0.5,
         enableColorMix: true,
-        bgChangeRate: 30000,
+        swapGlyphs: true,
         symbols: SYMBOL_ARRAY
     },
     {
@@ -101,20 +117,17 @@ const FLAVORS = [
         description: 'Scattered divs with splatter symbols',
         layoutType: 'scattered-splat',
         containerCount: 1000,
-        fontChangeRate: 200,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
         opacity: 0.5,
         fontFamily: "'BabelStone Pseudographica', 'Symbols2'",
-        bgChangeRate: 30000,
         symbols: SPLATTER_SYMBOLS
     },
     {
         name: 'Enhanced Overlays',
         description: 'Enhanced dynamic overlays with 6000ms',
         layoutType: 'dynamic-overlay',
-        fontChangeRate: 6000,
         symbolSize: '40vw',
         layerCount: 3,
         symbols: SYMBOL_ARRAY
@@ -123,7 +136,6 @@ const FLAVORS = [
         name: 'Box Mix Layout',
         description: 'Two-block overlay with box mixing at 6000ms',
         layoutType: 'two-block',
-        fontChangeRate: 6000,
         symbolSize: '40vw',
         opacity: 1.0,
         symbols: SYMBOL_ARRAY
@@ -133,7 +145,6 @@ const FLAVORS = [
         description: 'Scattered layout with faster 800ms change rate',
         layoutType: 'scattered-fast',
         containerCount: 1000,
-        fontChangeRate: 800,
         childDivCount: 8,
         fontSize: '125px',
         containerWidth: '125px',
@@ -223,9 +234,7 @@ function createScatteredLayout(flavor) {
     
     // Set wrapper background with slow morph transition
     const initBg = randomColor();
-    if (flavor.bgChangeRate) {
-        wrapper.style.transition = 'background-color ' + Math.round(flavor.bgChangeRate * 0.4) + 'ms ease-in-out';
-    }
+    wrapper.style.transition = `background-color ${TEMPO.bgFade}ms linear`;
     wrapper.style.backgroundColor = initBg;
     document.body.style.backgroundColor = initBg;
     document.body.appendChild(wrapper);
@@ -310,7 +319,7 @@ function createTwoBlockLayout(flavor) {
             justify-content: center;
             mix-blend-mode: normal;
             opacity: 1;
-            transition: background-color 2s ease-out, color 1s ease-out, opacity 1s ease-out;
+            transition: color ${TEMPO.shapeFade}ms ease-in-out;
         }
         
         .insert28-layer > span {
@@ -326,6 +335,7 @@ function createTwoBlockLayout(flavor) {
     styleTag.textContent = styles;
     document.head.appendChild(styleTag);
     
+    document.body.style.transition = `background-color ${TEMPO.bgFade}ms linear`;
     document.body.style.backgroundColor = '#000';
     document.body.appendChild(wrapper);
     
@@ -396,70 +406,54 @@ window.addEventListener('resize', fitToScreen);
 
 // ===== ANIMATION FUNCTIONS =====
 
-function animateScatteredLayout(flavor) {
-    // Color morphing — fast, with CSS transition
-    const colorInterval = setInterval(() => {
-        const rc = containers[Math.floor(Math.random() * containers.length)];
-        const ri = Math.floor(Math.random() * flavor.childDivCount) + 1;
-        const tc = document.getElementById(`${rc.id}-child-${ri}`);
-        if (tc) {
-            tc.style.transition = 'color 1.5s ease';
-            tc.style.color = randomColor();
-        }
-    }, Math.random() * flavor.fontChangeRate);
-    animationIntervals.push(colorInterval);
-
-    // Glyph swapping — separate, slower rate (if glyphChangeRate set)
-    if (flavor.glyphChangeRate) {
-        const glyphInterval = setInterval(() => {
-            const rc = containers[Math.floor(Math.random() * containers.length)];
-            const ri = Math.floor(Math.random() * flavor.childDivCount) + 1;
-            const tc = document.getElementById(`${rc.id}-child-${ri}`);
-            if (tc) {
-                while (tc.firstChild) tc.removeChild(tc.firstChild);
-                tc.appendChild(createSymbolTextNode(randomSymbol(flavor.symbols)));
-            }
-        }, flavor.glyphChangeRate);
-        animationIntervals.push(glyphInterval);
-    }
-
-    // Background color change
-    const bgRate = flavor.bgChangeRate || (flavor.fontChangeRate * 2);
-    const bgInterval = setInterval(() => {
+// Start a background fade right away, then keep going.
+function driftBackground() {
+    const change = () => {
         const c = randomColor();
         document.body.style.backgroundColor = c;
         if (wrapper) wrapper.style.backgroundColor = c;
-    }, bgRate);
-    animationIntervals.push(bgInterval);
+    };
+    animationIntervals.push(setTimeout(change, 100), setInterval(change, TEMPO.bgEvery));
+}
+
+// A random layer of a random tile that is actually on screen (most of the 1000 are below it).
+function randomVisibleLayer(flavor) {
+    const tile = containers[0].offsetWidth || 125;
+    const onScreen = Math.min(containers.length,
+        Math.ceil(window.innerWidth / tile) * Math.ceil(window.innerHeight / tile));
+    const container = containers[Math.floor(Math.random() * onScreen)];
+    return container.children[Math.floor(Math.random() * flavor.childDivCount)];
+}
+
+function animateScatteredLayout(flavor) {
+    animationIntervals.push(setInterval(() => {
+        for (let i = 0; i < TEMPO.tilesPerTick; i++) {
+            const layer = randomVisibleLayer(flavor);
+            layer.style.transition = `color ${TEMPO.tileFade}ms ease-in-out`;
+            layer.style.color = randomColor();
+        }
+        if (flavor.swapGlyphs) {
+            for (let i = 0; i < TEMPO.swapsPerTick; i++) {
+                randomVisibleLayer(flavor).textContent =
+                    String.fromCodePoint(parseInt(randomSymbol(flavor.symbols), 16));
+            }
+        }
+    }, TEMPO.tileTick));
+    driftBackground();
 }
 
 function animateTwoBlockLayout(flavor) {
-    const interval = setInterval(() => {
-        for (let blockNum = 0; blockNum < 2; blockNum++) {
-            for (let layerNum = 0; layerNum < 3; layerNum++) {
-                const layer = document.getElementById(`insert28-block-${blockNum}-layer-${layerNum}`);
-                if (layer) {
-                    layer.style.color = randomColor();
-                    const span = layer.querySelector('span');
-                    if (span) {
-                        while (span.firstChild) {
-                            span.removeChild(span.firstChild);
-                        }
-                        const newSymbol = createSymbolTextNode(randomSymbol(flavor.symbols));
-                        span.appendChild(newSymbol);
-                    }
-                }
-            }
-        }
-    }, flavor.fontChangeRate);
-    
-    animationIntervals.push(interval);
-    
-    // Background color change
-    const bgInterval = setInterval(() => {
-        document.body.style.backgroundColor = randomColor();
-    }, flavor.fontChangeRate * 2);
-    animationIntervals.push(bgInterval);
+    // One shape at a time, in turn, alternating between the halves.
+    let turn = 0;
+    animationIntervals.push(setInterval(() => {
+        const layer = document.getElementById(`insert28-block-${turn % 2}-layer-${turn % 3}`);
+        turn++;
+        if (!layer) return;
+        layer.style.color = randomColor();
+        layer.querySelector('span').textContent =
+            String.fromCodePoint(parseInt(randomSymbol(flavor.symbols), 16));
+    }, TEMPO.shapeTick));
+    driftBackground();
 }
 
 // ===== FLAVOR SWITCHING =====
@@ -481,6 +475,7 @@ function startVisualization(flavorIndex) {
     
     const flavor = FLAVORS[flavorIndex];
     currentFlavorIndex = flavorIndex;
+    rollTempo();
     
     console.log(`Starting flavor ${flavorIndex}: ${flavor.name}`);
     
