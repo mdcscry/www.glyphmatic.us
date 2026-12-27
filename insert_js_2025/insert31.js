@@ -84,8 +84,6 @@
       "Latin Extended-C",
       "Latin Extended-D",
       "Latin Extended-E"
-<<<<<<< HEAD
-=======
     ],
     3: [
       "IPA Extensions",
@@ -112,7 +110,6 @@
       "Latin Extended-C",
       "Latin Extended-D",
       "Latin Extended-E"
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     ]
   };
 
@@ -132,10 +129,7 @@
   async function loadDependencies() {
     try {
       // Load core libraries
-<<<<<<< HEAD
-=======
       await loadScript('../js_funct/colorpalette.js');
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
       await loadScript('../js_funct/autoFont.js');
       
       // Load data files
@@ -187,11 +181,6 @@
     const fibs = getFibonacci(maxVal);
     const diagLength = Math.sqrt(width * width + height * height) * 1.5;
 
-<<<<<<< HEAD
-    // === GRID LINES (same for both variants) ===
-    
-    // Vertical lines - left to right (red)
-=======
     // === GRID LINES ===
     // For variant 3, use palette line colors instead of CSS classes
     const lineColor1 = (variant === 3 || variant === 4) ? currentPalette[2] : null;
@@ -204,16 +193,12 @@
     }
 
     // Vertical lines - left to right
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     fibs.forEach(f => {
       const x = (f / maxVal) * width;
       if (x < width) {
         const line = document.createElement('div');
         line.className = 'line-v red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.position = 'absolute';
         line.style.top = '0';
         line.style.height = '100vh';
@@ -230,10 +215,7 @@
       if (x > 0) {
         const line = document.createElement('div');
         line.className = 'line-v red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.position = 'absolute';
         line.style.top = '0';
         line.style.height = '100vh';
@@ -250,10 +232,7 @@
       if (y < height) {
         const line = document.createElement('div');
         line.className = 'line-h orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.position = 'absolute';
         line.style.left = '0';
         line.style.width = '100vw';
@@ -270,10 +249,7 @@
       if (y > 0) {
         const line = document.createElement('div');
         line.className = 'line-h orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.position = 'absolute';
         line.style.left = '0';
         line.style.width = '100vw';
@@ -290,10 +266,7 @@
       if (pos < height) {
         const line = document.createElement('div');
         line.className = 'line-d red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = '0px';
@@ -310,10 +283,7 @@
       if (pos < width && pos > 0) {
         const line = document.createElement('div');
         line.className = 'line-d red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${pos}px`;
@@ -330,10 +300,7 @@
       if (pos < height) {
         const line = document.createElement('div');
         line.className = 'line-d red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${width}px`;
@@ -350,10 +317,7 @@
       if (pos < width && pos > 0) {
         const line = document.createElement('div');
         line.className = 'line-d red';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor1;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${width - pos}px`;
@@ -370,10 +334,7 @@
       if (pos < height) {
         const line = document.createElement('div');
         line.className = 'line-d orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${width}px`;
@@ -390,10 +351,7 @@
       if (pos < width && pos > 0) {
         const line = document.createElement('div');
         line.className = 'line-d orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${width - pos}px`;
@@ -410,10 +368,7 @@
       if (pos < height) {
         const line = document.createElement('div');
         line.className = 'line-d orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = '0px';
@@ -430,10 +385,7 @@
       if (pos < width && pos > 0) {
         const line = document.createElement('div');
         line.className = 'line-d orange';
-<<<<<<< HEAD
-=======
         if (variant === 3 || variant === 4) line.style.background = lineColor2;
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
         line.style.width = '1px';
         line.style.height = `${diagLength}px`;
         line.style.left = `${pos}px`;
@@ -493,12 +445,8 @@
       }
     }
     
-<<<<<<< HEAD
-    // Central squares (different for v1 and v2)
-=======
     // Central squares (different for v1, v2, v3)
     const c0 = currentPalette[0], c1 = currentPalette[1];
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     let squares;
     if (variant === 1) {
       // v1: 4 squares, all RED
@@ -508,8 +456,6 @@
         { x1: farLeft, y1: bottomOfCenter, x2: leftOfCenter, y2: farBottom, color: '#d03020' },
         { x1: rightOfCenter, y1: bottomOfCenter, x2: farRight, y2: farBottom, color: '#d03020' }
       ];
-<<<<<<< HEAD
-=======
     } else if (variant === 3 || variant === 4) {
       // v3: 9 squares using palette colors
       squares = [
@@ -523,7 +469,6 @@
         { x1: rightOfCenter, y1: topOfCenter, x2: farRight, y2: bottomOfCenter, color: c0 },
         { x1: leftOfCenter, y1: topOfCenter, x2: rightOfCenter, y2: bottomOfCenter, color: c1 }
       ];
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     } else {
       // v2: 9 squares (4 corners ORANGE, 4 cross RED, 1 center ORANGE)
       squares = [
@@ -551,11 +496,7 @@
     }
     
     // Ring 1 (color differs by variant)
-<<<<<<< HEAD
-    const ring1Color = variant === 1 ? '#e08020' : '#d03020';
-=======
     const ring1Color = (variant === 3 || variant === 4) ? currentPalette[0] : variant === 1 ? '#e08020' : '#d03020';
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     const ring1 = [
       { x1: farFarLeft, y1: farFarTop, x2: farLeft, y2: farTop },
       { x1: farLeft, y1: farFarTop, x2: farRight, y2: farTop },
@@ -582,11 +523,7 @@
       if (allY[i] <= farFarBottom && allY[i + 1] > farFarBottom) fff_Bottom = allY[i + 1];
     }
     
-<<<<<<< HEAD
-    const ring2Color = variant === 1 ? '#d03020' : '#e08020';
-=======
     const ring2Color = (variant === 3 || variant === 4) ? currentPalette[1] : variant === 1 ? '#d03020' : '#e08020';
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     const ring2 = [
       { x1: fff_Left, y1: fff_Top, x2: farFarLeft, y2: farFarTop },
       { x1: farFarLeft, y1: fff_Top, x2: farFarRight, y2: farFarTop },
@@ -617,11 +554,7 @@
       if (allY[i] <= fff_Bottom && allY[i + 1] > fff_Bottom) ffff_Bottom = allY[i + 1];
     }
     
-<<<<<<< HEAD
-    const ring3Color = variant === 1 ? '#e08020' : '#d03020';
-=======
     const ring3Color = (variant === 3 || variant === 4) ? currentPalette[0] : variant === 1 ? '#e08020' : '#d03020';
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     const ring3 = [
       { x1: ffff_Left, y1: ffff_Top, x2: fff_Left, y2: fff_Top },
       { x1: fff_Left, y1: ffff_Top, x2: fff_Right, y2: fff_Top },
@@ -656,11 +589,7 @@
       if (allY[i] <= ffff_Bottom && allY[i + 1] > ffff_Bottom) fffff_Bottom = allY[i + 1];
     }
     
-<<<<<<< HEAD
-    const ring4Color = variant === 1 ? '#d03020' : '#e08020';
-=======
     const ring4Color = (variant === 3 || variant === 4) ? currentPalette[1] : variant === 1 ? '#d03020' : '#e08020';
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     const ring4 = [
       { x1: fffff_Left, y1: fffff_Top, x2: ffff_Left, y2: ffff_Top },
       { x1: ffff_Left, y1: fffff_Top, x2: ffff_Right, y2: ffff_Top },
@@ -695,15 +624,10 @@
     const fontWeight = variant === 1 ? 'normal' : '900';
     const minBoxSize = variant === 1 ? 20 : 10;
     
-<<<<<<< HEAD
-    allBoxes.forEach(sq => {
-      if (!sq.x1 || !sq.x2 || !sq.y1 || !sq.y2) return;
-=======
     if (variant === 3) console.log('[insert31] v3 palette:', currentPalette, '| boxes:', allBoxes.length);
     let _drawn = 0, _skippedCoord = 0, _skippedSize = 0;
     allBoxes.forEach(sq => {
       if (!sq.x1 || !sq.x2 || !sq.y1 || !sq.y2) { _skippedCoord++; return; }
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
       const sqWidth = sq.x2 - sq.x1;
       const sqHeight = sq.y2 - sq.y1;
       
@@ -713,20 +637,6 @@
         
         for (let row = 0; row < rows; row++) {
           for (let col = 0; col < cols; col++) {
-<<<<<<< HEAD
-            // Use AutoFont to generate glyph with proper font
-            const glyphData = AutoFont.generateGlyph(
-              block_hex,
-              block_hex_desc,
-              block_lang,
-              lang_font,
-              true, // testMode enabled
-              { blocks: variantBlocks[variant], glyph: null },
-              null // no exclusions
-            );
-
-            const char = document.createElement('div');
-=======
             let glyphData = null;
             let glyphError = null;
             
@@ -765,7 +675,6 @@
               continue;
             }
             
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
             char.textContent = String.fromCodePoint(parseInt(glyphData.glyph, 16));
             char.style.position = 'absolute';
             char.style.left = `${sq.x1 + 6 + col * 12}px`;
@@ -773,9 +682,6 @@
             char.style.fontSize = `${fontSize}px`;
             char.style.fontWeight = fontWeight;
             char.style.color = sq.color;
-<<<<<<< HEAD
-            char.style.fontFamily = glyphData.fontStack || 'monospace';
-=======
             // Font strategy per variant:
             // v1: pure mono (override autoFont entirely)
             // v2/v3: prepend mono so standard chars get mono, extended chars fall back to autoFont
@@ -793,24 +699,10 @@
                 .replace(/,\s*,/g, ',').replace(/,\s*$/, '').trim();
               char.style.fontFamily = MONO + ', ' + (cleanStack || 'monospace');
             }
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
             char.style.zIndex = '50';
             container.appendChild(char);
           }
         }
-<<<<<<< HEAD
-      }
-    });
-
-    console.log(`[insert31] Variant ${variant} rendered with ${allBoxes.length} boxes`);
-  }
-
-  function init() {
-    container = document.getElementById('container') || document.body;
-    
-    if (!container.id) {
-      container.id = 'container';
-=======
         _drawn++;
       } else {
         _skippedSize++;
@@ -833,7 +725,6 @@
       container.style.height = '100vh';
       container.style.zIndex = '20'; // watermarks at z-index 10, fibonacci sits above them
       document.body.appendChild(container);
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     }
 
     injectStyles();
@@ -855,8 +746,6 @@
         console.log('[insert31] Switched to variant 2 (IPA + Extended Latin)');
         updateBackground();
         render();
-<<<<<<< HEAD
-=======
       } else if (e.key === '3') {
         variant = 3;
         currentPalette = generatePalette();
@@ -869,7 +758,6 @@
         console.log('[insert31] Switched to variant 4 (Lam), palette:', currentPalette);
         updateBackground();
         render();
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
       }
     });
   }
@@ -882,8 +770,6 @@
   function injectStyles() {
     const bgColor = variant === 1 ? '#0a0a0a' : '#000';
     
-<<<<<<< HEAD
-=======
     // Load Noto Sans Mono via <link> (not @import — @import in injected styles is unreliable)
     if (!document.getElementById('noto-sans-mono-link')) {
       const link = document.createElement('link');
@@ -893,7 +779,6 @@
       document.head.appendChild(link);
     }
 
->>>>>>> 506dd74c29c2bed59f7be9088134f09295a3e708
     const style = document.createElement('style');
     style.textContent = `
       * { margin: 0; padding: 0; box-sizing: border-box; }
