@@ -90,16 +90,11 @@ const CONFIG = {
     // Maximum attempts to find contrasting color before giving up
     maxAttempts: 50,
 
-    // --- NEW: Tunable parameters for text fitting algorithms ---
+    // --- Tunable parameters for text fitting ---
     fitText: {
-        // For HORIZONTAL text
-        charAspectRatio: 0.69,   // Estimated width-to-height ratio of an average character.
-        paddingFactor: 0.90,    // Overall padding inside the box (0.95 = 5% padding).
-        lineHeightFactor: 1.05,  // Estimated line height relative to font size.
-
-        // For VERTICAL text
-        verticalPadding: 0.95,   // Padding for vertical text (0.9 = 10% padding).
-        verticalCharHeight: 1.1 // How much vertical space a single character takes.
+        paddingFactor: 0.90,    // Fraction of the box the text may fill (0.90 = 10% padding).
+        minSize: 4,             // Smallest font size tried, in px.
+        maxSize: 300            // Largest font size tried, in px.
     }
 };
 // ============================================
@@ -279,79 +274,33 @@ function getRandomFontVariationSettings() {
            `'slnt' ${slnt.toFixed(2)}, 'wdth' ${wdth.toFixed(2)}, 'wght' ${wght.toFixed(2)}`;
 }
 
-function fitHorizontalText(span, rectWidth, rectHeight) {
-    const { charAspectRatio, paddingFactor, lineHeightFactor } = CONFIG.fitText;
-    const phrase = span.innerHTML.replace(/<br\s*\/?>/gi, ' ').trim();
-    if (!phrase) return;
+// Measures the rendered text, so every random variation (width, weight, optical size...)
+// is accounted for. Works for horizontal and vertical text. The span must be in the DOM.
+function fitText(span, rectWidth, rectHeight) {
+    const { paddingFactor, minSize, maxSize } = CONFIG.fitText;
+    let low = minSize;
+    let high = maxSize;
 
-    // Find the longest word to determine the minimum font size required to fit horizontally.
-    const words = phrase.split(/[\s-]+/);
-    const longestWord = words.reduce((a, b) => a.length > b.length ? a : b, '');
+    // Let phrases wrap inside the padded area (into lines, or columns when vertical).
+    // min-content still lets a single word that is too long overflow, so it gets detected.
+    span.style.boxSizing = 'border-box';
+    span.style.maxWidth = `${rectWidth * paddingFactor}px`;
+    span.style.maxHeight = `${rectHeight * paddingFactor}px`;
+    span.style.minWidth = 'min-content';
+    span.style.minHeight = 'min-content';
 
-    // Calculate the total number of "character widths" in the phrase.
-    const totalCharWidths = phrase.length;
-
-    // Iteratively find the optimal font size.
-    let finalSize = 12; // Start with a minimum font size.
-    for (let fs = 12; fs < 300; fs++) { // Iterate up to a max practical font size.
-        // How many characters can fit on one line at the current font size `fs`?
-        const charsPerLine = rectWidth / (fs * charAspectRatio);
-        if (charsPerLine === 0) continue;
-
-        // Does the longest word fit on a line?
-        const longestWordFits = longestWord.length <= charsPerLine;
-
-        // How many lines will the whole phrase take up?
-        const numLines = Math.ceil(totalCharWidths / charsPerLine);
-
-        // What is the total height the text would occupy?
-        const textHeight = numLines * fs * lineHeightFactor;
-
-        // If both the longest word fits and the total height fits, this font size is valid.
-        if (longestWordFits && textHeight < rectHeight) {
-            finalSize = fs; // This size works, let's see if we can go bigger.
+    // Binary search for the largest font size that still fits inside the box.
+    while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        span.style.fontSize = `${mid}px`;
+        if (span.offsetWidth <= rectWidth * paddingFactor && span.offsetHeight <= rectHeight * paddingFactor) {
+            low = mid;
         } else {
-            break; // This font size is too big, so we stop and use the last valid one.
+            high = mid - 1;
         }
     }
 
-    span.style.fontSize = `${finalSize * paddingFactor}px`;
-}
-
-function fitVerticalText(span, rectWidth, rectHeight) {
-    // This new algorithm is analogous to fitHorizontalText, but with axes swapped.
-    // It finds the largest font size where text can wrap into multiple columns.
-    const { charAspectRatio, paddingFactor, lineHeightFactor } = CONFIG.fitText;
-    const phrase = span.innerHTML.replace(/<br\s*\/?>/gi, ' ').trim(); // Treat <br> as space for wrapping
-    if (!phrase) return;
-
-    // In vertical text, a "word" is what goes in a single column before a space forces a new column.
-    const words = phrase.split(/[\s]+/);
-    const longestWord = words.reduce((a, b) => a.length > b.length ? a : b, '');
-
-    let finalSize = 12; // Start with a minimum font size.
-
-    // Iterate upwards to find the best font size
-    for (let fs = 12; fs < 300; fs++) { // Max practical font size of 300
-        // Constraint 1: The font size can't be wider than the box itself.
-        if (fs > rectWidth) {
-            break;
-        }
-
-        // Constraint 2: The longest word must fit vertically within the box's height.
-        // We use lineHeightFactor here to approximate the height of a character.
-        const longestWordHeight = longestWord.length * fs * lineHeightFactor;
-        if (longestWordHeight > rectHeight) {
-            break;
-        }
-
-        // If we've passed both checks, this font size is valid.
-        // Let's try to go bigger on the next loop.
-        finalSize = fs;
-    }
-
-    // Apply the largest valid font size found, with a small padding factor.
-    span.style.fontSize = `${finalSize * paddingFactor}px`;
+    span.style.fontSize = `${low}px`;
 }
 
 function fitEmoji(span, rectWidth, rectHeight) {
@@ -429,19 +378,16 @@ function subdivideRectangle(x, y, width, height, depth, maxDepth, parentElement,
             span.style.padding = '2px';
         }
 
+        // Attach first: text can only be measured once it is in the DOM.
+        parentElement.appendChild(rect);
+        rect.appendChild(span);
+
         // Fit text or emoji to the box
         if (isEmoji) {
             fitEmoji(span, width, height);
         } else {
-            if (isVertical) {
-                fitVerticalText(span, width, height);
-            } else {
-                fitHorizontalText(span, width, height);
-            }
+            fitText(span, width, height);
         }
-        
-        parentElement.appendChild(rect);
-        rect.appendChild(span);
         return;
     }
 
@@ -548,8 +494,8 @@ function generate() {
     subdivideRectangle(0, 0, containerRect.width, containerRect.height, CONFIG.maxDepth, CONFIG.maxDepth, container, getUniqueRandomWord);
 }
 
-// Initial generation
-generate();
+// Initial generation, once the font has loaded (measuring a fallback font would give wrong sizes)
+document.fonts.load('16px "Google Sans Flex"').finally(generate);
 
 // Regenerate on click
 container.addEventListener('click', generate);
